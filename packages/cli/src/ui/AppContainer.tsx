@@ -29,7 +29,6 @@ import {
 } from './types.js';
 import { MessageType, StreamingState } from './types.js';
 import {
-  type EditorType,
   type Config,
   type IdeInfo,
   type IdeContext,
@@ -60,6 +59,7 @@ import {
   SessionStartSource,
   SessionEndReason,
   generateSummary,
+  type EditorType,
 } from '@google/gemini-cli-core';
 import { validateAuthMethod } from '../config/auth.js';
 import process from 'node:process';
@@ -392,7 +392,8 @@ export const AppContainer = (props: AppContainerProps) => {
   }, []);
 
   const getPreferredEditor = useCallback(
-    () => settings.merged.general?.preferredEditor as EditorType,
+    (): EditorType | undefined =>
+      settings.merged.general?.preferredEditor as EditorType | undefined,
     [settings.merged.general?.preferredEditor],
   );
 
