@@ -60,6 +60,7 @@ import {
   SessionStartSource,
   SessionEndReason,
   generateSummary,
+  ASK_USER_QUESTION_TOOL_NAME,
 } from '@google/gemini-cli-core';
 import { validateAuthMethod } from '../config/auth.js';
 import process from 'node:process';
@@ -126,6 +127,7 @@ import {
   WARNING_PROMPT_DURATION_MS,
   QUEUE_ERROR_DISPLAY_DURATION_MS,
 } from './constants.js';
+import { useAskUserQuestion } from './hooks/useAskUserQuestion.js';
 
 function isToolExecuting(pendingHistoryItems: HistoryItemWithoutId[]) {
   return pendingHistoryItems.some((item) => {
@@ -212,6 +214,12 @@ export const AppContainer = (props: AppContainerProps) => {
   );
 
   const { bannerText } = useBanner(bannerData, config);
+
+  const {
+    request: askUserQuestionRequest,
+    handleSubmit: handleAskUserQuestionSubmit,
+    clearRequest: clearAskUserQuestionRequest,
+  } = useAskUserQuestion(config);
 
   const extensionManager = config.getExtensionLoader() as ExtensionManager;
   // We are in the interactive CLI, update how we request consent and settings.
@@ -1384,6 +1392,7 @@ Logging in with Google... Restarting Gemini CLI to continue.
   const nightly = props.version.includes('nightly');
 
   const dialogsVisible =
+    !!askUserQuestionRequest ||
     shouldShowIdePrompt ||
     isFolderTrustDialogOpen ||
     !!shellConfirmationRequest ||
@@ -1405,10 +1414,39 @@ Logging in with Google... Restarting Gemini CLI to continue.
     isAuthDialogOpen ||
     authState === AuthState.AwaitingApiKeyInput;
 
-  const pendingHistoryItems = useMemo(
-    () => [...pendingSlashCommandHistoryItems, ...pendingGeminiHistoryItems],
-    [pendingSlashCommandHistoryItems, pendingGeminiHistoryItems],
-  );
+  const pendingHistoryItems = useMemo(() => {
+    const items = [
+      ...pendingSlashCommandHistoryItems,
+      ...pendingGeminiHistoryItems,
+    ];
+
+    // Hide ask_user_question tool display when the dialog is shown
+    if (askUserQuestionRequest) {
+      return items
+        .map((item) => {
+          if (item.type === 'tool_group') {
+            // Filter out ask_user_question tool but keep others
+            const filteredTools = item.tools.filter(
+              (tool) => tool.toolName !== ASK_USER_QUESTION_TOOL_NAME,
+            );
+            // If no tools left, exclude the entire group
+            if (filteredTools.length === 0) {
+              return null;
+            }
+            // Return group with filtered tools
+            return { ...item, tools: filteredTools };
+          }
+          return item;
+        })
+        .filter((item): item is HistoryItemWithoutId => item !== null);
+    }
+
+    return items;
+  }, [
+    pendingSlashCommandHistoryItems,
+    pendingGeminiHistoryItems,
+    askUserQuestionRequest,
+  ]);
 
   const [geminiMdFileCount, setGeminiMdFileCount] = useState<number>(
     config.getGeminiMdFileCount(),
@@ -1550,6 +1588,7 @@ Logging in with Google... Restarting Gemini CLI to continue.
       bannerVisible,
       terminalBackgroundColor: config.getTerminalBackground(),
       settingsNonce,
+      askUserQuestionRequest,
     }),
     [
       isThemeDialogOpen,
@@ -1644,6 +1683,7 @@ Logging in with Google... Restarting Gemini CLI to continue.
       bannerVisible,
       config,
       settingsNonce,
+      askUserQuestionRequest,
     ],
   );
 
@@ -1687,6 +1727,8 @@ Logging in with Google... Restarting Gemini CLI to continue.
       handleApiKeyCancel,
       setBannerVisible,
       setEmbeddedShellFocused,
+      handleAskUserQuestionSubmit,
+      clearAskUserQuestionRequest,
     }),
     [
       handleThemeSelect,
@@ -1722,6 +1764,8 @@ Logging in with Google... Restarting Gemini CLI to continue.
       handleApiKeyCancel,
       setBannerVisible,
       setEmbeddedShellFocused,
+      handleAskUserQuestionSubmit,
+      clearAskUserQuestionRequest,
     ],
   );
 
