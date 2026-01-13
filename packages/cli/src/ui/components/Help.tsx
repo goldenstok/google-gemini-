@@ -188,7 +188,7 @@ export const Help: React.FC<Help> = ({ commands }) => (
     <Text color={theme.text.primary}>
       For a full list of shortcuts, see{' '}
       <Text bold color={theme.text.accent}>
-        docs/cli/keyboard-shortcuts.md
+        https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/keyboard-shortcuts.md
       </Text>
     </Text>
   </Box>
