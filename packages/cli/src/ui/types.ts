@@ -416,4 +416,5 @@ export interface RenewSessionConfirmationResult {
 
 export interface RenewSessionConfirmationRequest {
   onComplete: (result: RenewSessionConfirmationResult) => void;
+  reason?: 'turn_limit' | 'topic_change';
 }
