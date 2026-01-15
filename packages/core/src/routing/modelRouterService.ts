@@ -8,16 +8,42 @@ import type { Config } from '../config/config.js';
 import type {
   RoutingContext,
   RoutingDecision,
+  RoutingStrategy,
   TerminalStrategy,
 } from './routingStrategy.js';
 import { DefaultStrategy } from './strategies/defaultStrategy.js';
 import { ClassifierStrategy } from './strategies/classifierStrategy.js';
+import { NumericalClassifierStrategy } from './strategies/numericalClassifierStrategy.js';
 import { CompositeStrategy } from './strategies/compositeStrategy.js';
 import { FallbackStrategy } from './strategies/fallbackStrategy.js';
 import { OverrideStrategy } from './strategies/overrideStrategy.js';
 
 import { logModelRouting } from '../telemetry/loggers.js';
 import { ModelRoutingEvent } from '../telemetry/types.js';
+import type { BaseLlmClient } from '../core/baseLlmClient.js';
+import { ExperimentFlags } from '../code_assist/experiments/flagNames.js';
+import { debugLogger } from '../utils/debugLogger.js';
+
+class DynamicClassifierStrategy implements RoutingStrategy {
+  readonly name = 'dynamic_classifier';
+  private readonly oldStrategy = new ClassifierStrategy();
+  private readonly newStrategy = new NumericalClassifierStrategy();
+
+  async route(
+    context: RoutingContext,
+    config: Config,
+    client: BaseLlmClient,
+  ): Promise<RoutingDecision | null> {
+    const experiments = await config.getExperimentsAsync();
+    const useNumerical =
+      experiments?.flags[ExperimentFlags.ENABLE_NUMERICAL_ROUTING]?.boolValue;
+
+    if (useNumerical) {
+      return this.newStrategy.route(context, config, client);
+    }
+    return this.oldStrategy.route(context, config, client);
+  }
+}
 
 /**
  * A centralized service for making model routing decisions.
@@ -38,7 +64,7 @@ export class ModelRouterService {
       [
         new FallbackStrategy(),
         new OverrideStrategy(),
-        new ClassifierStrategy(),
+        new DynamicClassifierStrategy(),
         new DefaultStrategy(),
       ],
       'agent-router',
@@ -55,6 +81,20 @@ export class ModelRouterService {
     const startTime = Date.now();
     let decision: RoutingDecision;
 
+    const experiments = this.config.getExperiments();
+    const enableNumericalRouting =
+      experiments?.flags[ExperimentFlags.ENABLE_NUMERICAL_ROUTING]?.boolValue;
+    const thresholdFlag =
+      experiments?.flags[ExperimentFlags.CLASSIFIER_THRESHOLD];
+    let classifierThreshold: string | undefined;
+    if (thresholdFlag) {
+      classifierThreshold =
+        thresholdFlag.intValue ??
+        (thresholdFlag.floatValue !== undefined
+          ? String(thresholdFlag.floatValue)
+          : undefined);
+    }
+
     try {
       decision = await this.strategy.route(
         context,
@@ -69,8 +109,15 @@ export class ModelRouterService {
         decision.metadata.reasoning,
         false, // failed
         undefined, // error_message
+        enableNumericalRouting,
+        classifierThreshold,
       );
       logModelRouting(this.config, event);
+
+      debugLogger.debug(
+        `[Routing] Selected model: ${decision.model} (Source: ${decision.metadata.source}, Latency: ${decision.metadata.latencyMs}ms)`,
+      );
+      debugLogger.debug(`[Routing] Reasoning: ${decision.metadata.reasoning}`);
 
       return decision;
     } catch (e) {
@@ -96,11 +143,18 @@ export class ModelRouterService {
         decision.metadata.reasoning,
         failed,
         error_message,
+        enableNumericalRouting,
+        classifierThreshold,
       );
 
       logModelRouting(this.config, event);
 
-      throw e;
+      debugLogger.debug(`[Routing] Exception during routing: ${error_message}`);
+      debugLogger.debug(
+        `[Routing] Fallback model: ${decision.model} (Source: ${decision.metadata.source})`,
+      );
+
+      return decision;
     }
   }
 }
