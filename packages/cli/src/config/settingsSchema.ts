@@ -330,6 +330,20 @@ const SETTINGS_SCHEMA = {
           { value: 'json', label: 'JSON' },
         ],
       },
+      verbosity: {
+        type: 'enum',
+        label: 'Output Verbosity',
+        category: 'General',
+        requiresRestart: false,
+        default: 'info',
+        description:
+          'Controls the detail level of the conversation history. `Verbose` will include autonomous tool calls, additional logs, etc.',
+        showInDialog: true,
+        options: [
+          { value: 'info', label: 'Normal' },
+          { value: 'verbose', label: 'Verbose' },
+        ],
+      },
     },
   },
 
