@@ -2271,3 +2271,7 @@ export function getEnableHooksUI(settings: Settings): boolean {
 export function getEnableHooks(settings: Settings): boolean {
   return getEnableHooksUI(settings) && (settings.hooks?.enabled ?? false);
 }
+
+export function getEnablePlan(settings: Settings): boolean {
+  return settings.experimental?.plan ?? false;
+}
