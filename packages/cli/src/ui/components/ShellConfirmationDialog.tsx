@@ -4,7 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ToolConfirmationOutcome } from '@google/gemini-cli-core';
+import {
+  ToolConfirmationOutcome,
+  hasRedirection,
+} from '@google/gemini-cli-core';
 import { Box, Text } from 'ink';
 import type React from 'react';
 import { theme } from '../semantic-colors.js';
@@ -12,6 +15,12 @@ import { RenderInline } from '../utils/InlineMarkdownRenderer.js';
 import type { RadioSelectItem } from './shared/RadioButtonSelect.js';
 import { RadioButtonSelect } from './shared/RadioButtonSelect.js';
 import { useKeypress } from '../hooks/useKeypress.js';
+import {
+  REDIRECTION_WARNING_NOTE_LABEL,
+  REDIRECTION_WARNING_NOTE_TEXT,
+  REDIRECTION_WARNING_TIP_LABEL,
+  REDIRECTION_WARNING_TIP_TEXT,
+} from '../textConstants.js';
 
 export interface ShellConfirmationRequest {
   commands: string[];
@@ -67,6 +76,8 @@ export const ShellConfirmationDialog: React.FC<
     },
   ];
 
+  const anyContainsRedirection = commands.some((cmd) => hasRedirection(cmd));
+
   return (
     <Box flexDirection="row" width="100%">
       <Box
@@ -92,10 +103,29 @@ export const ShellConfirmationDialog: React.FC<
             marginTop={1}
           >
             {commands.map((cmd) => (
-              <Text key={cmd} color={theme.text.link}>
-                <RenderInline text={cmd} defaultColor={theme.text.link} />
-              </Text>
+              <Box key={cmd}>
+                <Text color={theme.text.link}>
+                  <RenderInline text={cmd} defaultColor={theme.text.link} />
+                </Text>
+              </Box>
             ))}
+            {anyContainsRedirection && (
+              <>
+                <Box />
+                <Box>
+                  <Text color={theme.text.primary}>
+                    <Text bold>{REDIRECTION_WARNING_NOTE_LABEL}</Text>
+                    {REDIRECTION_WARNING_NOTE_TEXT}
+                  </Text>
+                </Box>
+                <Box>
+                  <Text color={theme.border.default}>
+                    <Text bold>{REDIRECTION_WARNING_TIP_LABEL}</Text>
+                    {REDIRECTION_WARNING_TIP_TEXT}
+                  </Text>
+                </Box>
+              </>
+            )}
           </Box>
         </Box>
 
